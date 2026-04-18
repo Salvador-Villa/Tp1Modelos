@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Sistemas de Colas</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #f0f2f5;
+    color: #1e293b;
+    min-height: 100vh;
+  }
+  .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+
+  /* Header */
+  .header {
+    text-align: center;
+    padding: 24px 0 16px;
+  }
+  .header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  .header p {
+    font-size: 14px;
+    color: #64748b;
+    margin-top: 4px;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .tab {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    background: #fff;
+    color: #475569;
+    transition: all 0.15s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .tab:hover { background: #e2e8f0; }
+  .tab.active {
+    background: #1e293b;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(30,41,59,0.3);
+  }
+
+  /* Description */
+  .description {
+    background: #fff;
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    color: #475569;
+    border-left: 4px solid #6366f1;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+
+  /* Params */
+  .params {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .params.cols-2 { grid-template-columns: 1fr 1fr; }
+  .params.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .params.cols-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .param-label {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+  .param-input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 2px solid #e2e8f0;
+    border-radius: 10px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #1e293b;
+    background: #fff;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .param-input:focus { border-color: #6366f1; }
+  .param-input:disabled { background: #f8fafc; color: #94a3b8; }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #fff;
+    transition: all 0.15s;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn-step { background: #6366f1; box-shadow: 0 2px 8px rgba(99,102,241,0.3); }
+  .btn-play { background: #22c55e; box-shadow: 0 2px 8px rgba(34,197,94,0.3); }
+  .btn-pause { background: #f59e0b; box-shadow: 0 2px 8px rgba(245,158,11,0.3); }
+  .btn-reset { background: #94a3b8; box-shadow: 0 2px 8px rgba(148,163,184,0.3); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .clock {
+    margin-left: auto;
+    font-family: 'Courier New', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    background: #fff;
+    padding: 6px 16px;
+    border-radius: 20px;
+    color: #1e293b;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .event-count {
+    font-size: 12px;
+    color: #94a3b8;
+    font-weight: 600;
+  }
+
+  /* Visual area */
+  .visual-area {
+    background: #fff;
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    min-height: 120px;
+  }
+  .system {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  /* Queue visual */
+  .queue-box {
+    border: 2px solid;
+    border-radius: 14px;
+    padding: 12px 16px;
+    min-width: 140px;
+    min-height: 70px;
+  }
+  .queue-box.purple { border-color: #6366f133; background: #6366f108; }
+  .queue-box.blue { border-color: #2563eb33; background: #2563eb08; }
+  .queue-box.amber { border-color: #f59e0b33; background: #f59e0b08; }
+  .queue-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .queue-label.purple { color: #6366f1; }
+  .queue-label.blue { color: #2563eb; }
+  .queue-label.amber { color: #f59e0b; }
+  .queue-clients {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    min-height: 30px;
+  }
+  .queue-empty {
+    font-size: 12px;
+    color: #cbd5e1;
+    font-style: italic;
+    line-height: 30px;
+  }
+
+  /* Client dot */
+  .client-dot {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    border: 2px solid rgba(255,255,255,0.3);
+    flex-shrink: 0;
+  }
+  .client-dot.small { width: 26px; height: 26px; font-size: 10px; }
+  .client-dot.purple { background: #6366f1; box-shadow: 0 2px 8px #6366f144; }
+  .client-dot.blue { background: #2563eb; box-shadow: 0 2px 8px #2563eb44; }
+  .client-dot.amber { background: #f59e0b; box-shadow: 0 2px 8px #f59e0b44; }
+
+  /* Server visual */
+  .server-box {
+    border: 3px solid;
+    border-radius: 18px;
+    padding: 18px;
+    min-width: 110px;
+    min-height: 90px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .server-box.green { border-color: #22c55e; background: #22c55e10; }
+  .server-box.gray { border-color: #94a3b8; background: #94a3b810; }
+  .server-box.red { border-color: #ef4444; background: #ef444410; }
+  .server-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .server-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 12px;
+    border-radius: 20px;
+    color: #fff;
+  }
+  .server-badge.green { background: #22c55e; }
+  .server-badge.gray { background: #94a3b8; }
+  .server-badge.red { background: #ef4444; }
+
+  .arrow {
+    font-size: 24px;
+    color: #cbd5e1;
+    padding: 0 4px;
+  }
+  .exit-label {
+    font-size: 11px;
+    color: #94a3b8;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  /* Event log */
+  .log-box {
+    background: #0f172a;
+    border-radius: 14px;
+    padding: 14px;
+    max-height: 250px;
+    overflow-y: auto;
+  }
+  .log-title {
+    font-size: 10px;
+    color: #475569;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .log-entry {
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    padding: 2px 0;
+    display: flex;
+    gap: 10px;
+  }
+  .log-time { color: #475569; min-width: 48px; }
+  .log-service { color: #22c55e; }
+  .log-queue { color: #6366f1; }
+  .log-exit { color: #94a3b8; }
+  .log-abandon { color: #ef4444; }
+  .log-server { color: #f59e0b; }
+
+  .placeholder {
+    text-align: center;
+    padding: 50px;
+    color: #94a3b8;
+    font-size: 15px;
+  }
+
+  /* Stats bar */
+  .stats {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+  .stat {
+    font-size: 12px;
+    color: #64748b;
+    background: #f8fafc;
+    padding: 4px 12px;
+    border-radius: 8px;
+  }
+  .stat b { color: #1e293b; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h1>Simulador de Sistemas de Colas</h1>
+    <p>Simulación por eventos discretos</p>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="description" id="description"></div>
+  <div class="params" id="params"></div>
+
+  <div class="controls" id="controls">
+    <button class="btn btn-step" id="btn-step" onclick="stepOnce()">⏭ Paso</button>
+    <button class="btn btn-play" id="btn-play" onclick="play()">▶ Auto</button>
+    <button class="btn btn-reset" id="btn-reset" onclick="reset()">↺ Reset</button>
+    <div class="clock" id="clock" style="display:none">⏱ 00:00</div>
+    <div class="event-count" id="event-count"></div>
+  </div>
+
+  <div class="visual-area" id="visual-area">
+    <div class="placeholder">Presioná <b>Paso</b> o <b>Auto</b> para iniciar la simulación</div>
+  </div>
+
+  <div class="log-box" id="log-box" style="display:none">
+    <div class="log-title">Registro de eventos</div>
+    <div id="log-entries"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// Motor de simulación (port directo de Python)
+// ============================================================
+
+class Evento {
+  constructor(time, type, data = {}) {
+    this.time = time;
+    this.type = type;
+    this.data = data;
+  }
+}
+
+class FEL {
+  constructor() { this._events = []; }
+  schedule(e) {
+    this._events.push(e);
+    this._events.sort((a, b) => a.time - b.time);
+  }
+  next() { return this._events.shift(); }
+  isEmpty() { return this._events.length === 0; }
+}
+
+class Cliente {
+  static _counter = 0;
+  static reset() { Cliente._counter = 0; }
+  constructor(type = 'default') {
+    Cliente._counter++;
+    this.id = Cliente._counter;
+    this.type = type;
+    this.arrivalTime = 0;
+    this.queueEntryTime = null;
+    this.active = true;
+  }
+}
+
+class Cola {
+  constructor() { this._items = []; }
+  enqueue(c) { this._items.push(c); }
+  dequeue() { return this._items.shift(); }
+  remove(c) { this._items = this._items.filter(x => x !== c); }
+  isEmpty() { return this._items.length === 0; }
+  size() { return this._items.length; }
+  items() { return [...this._items]; }
+}
+
+class Servidor {
+  constructor() { this.busy = false; this.present = true; this.currentClient = null; }
+  isAvailable() { return !this.busy && this.present; }
+  startService(c) { this.busy = true; this.currentClient = c; }
+  endService() {
+    const c = this.currentClient;
+    this.busy = false;
+    this.currentClient = null;
+    return c;
+  }
+}
+
+class MotorSimulacion {
+  constructor(config) {
+    this.clock = 0;
+    this.fel = new FEL();
+    this.handlers = config.handlers;
+    this.state = config.stateSetup();
+    this.log = [];
+    config.initialEvents.forEach(e => this.fel.schedule(e));
+  }
+  addLog(msg, type = 'info') {
+    this.log.push({ time: this.clock, msg, type });
+  }
+  scheduleIn(delay, eventType, data = {}) {
+    this.fel.schedule(new Evento(this.clock + delay, eventType, data));
+  }
+  step() {
+    if (this.fel.isEmpty()) return false;
+    const event = this.fel.next();
+    this.clock = event.time;
+    const handler = this.handlers[event.type];
+    if (handler) handler(this, event);
+    return true;
+  }
+}
+
+// ============================================================
+// Configuraciones de los 4 problemas
+// ============================================================
+
+function crearProblema1(p) {
+  return {
+    handlers: {
+      LLEGADA(engine) {
+        const c = new Cliente();
+        c.arrivalTime = engine.clock;
+        const { server, queue } = engine.state;
+        if (server.isAvailable()) {
+          server.startService(c);
+          engine.scheduleIn(p.servicio, 'FIN_SERVICIO');
+          engine.addLog(`Cliente ${c.id} → entra al servidor`, 'service');
+        } else {
+          queue.enqueue(c);
+          engine.addLog(`Cliente ${c.id} → cola (${queue.size()})`, 'queue');
+        }
+        engine.scheduleIn(p.llegada, 'LLEGADA');
+      },
+      FIN_SERVICIO(engine) {
+        const { server, queue } = engine.state;
+        const out = server.endService();
+        engine.addLog(`Cliente ${out.id} → sale del servidor`, 'exit');
+        if (!queue.isEmpty()) {
+          const next = queue.dequeue();
+          server.startService(next);
+          engine.scheduleIn(p.servicio, 'FIN_SERVICIO');
+          engine.addLog(`Cliente ${next.id} → pasa al servidor (cola: ${queue.size()})`, 'service');
+        }
+      }
+    },
+    initialEvents: [new Evento(0, 'LLEGADA')],
+    stateSetup: () => ({ server: new Servidor(), queue: new Cola(), extra: {} })
+  };
+}
+
+function crearProblema2(p) {
+  return {
+    handlers: {
+      LLEGADA(engine) {
+        const c = new Cliente();
+        c.arrivalTime = engine.clock;
+        const { server, queue } = engine.state;
+        if (server.isAvailable()) {
+          server.startService(c);
+          engine.scheduleIn(p.servicio, 'FIN_SERVICIO');
+          engine.addLog(`Cliente ${c.id} → entra al servidor`, 'service');
+        } else {
+          queue.enqueue(c);
+          const r = !server.present ? 'ausente' : 'ocupado';
+          engine.addLog(`Cliente ${c.id} → cola (${queue.size()}) [${r}]`, 'queue');
+        }
+        engine.scheduleIn(p.llegada, 'LLEGADA');
+      },
+      FIN_SERVICIO(engine) {
+        const { server, queue } = engine.state;
+        const out = server.endService();
+        engine.addLog(`Cliente ${out.id} → sale del servidor`, 'exit');
+        if (server.present && !queue.isEmpty()) {
+          const next = queue.dequeue();
+          server.startService(next);
+          engine.scheduleIn(p.servicio, 'FIN_SERVICIO');
+          engine.addLog(`Cliente ${next.id} → pasa al servidor (cola: ${queue.size()})`, 'service');
+        }
+      },
+      SALIDA_SERVIDOR(engine) {
+        engine.state.server.present = false;
+        engine.scheduleIn(p.descanso, 'LLEGADA_SERVIDOR');
+        engine.addLog(`Servidor se va a descansar (${p.descanso}s)`, 'server');
+      },
+      LLEGADA_SERVIDOR(engine) {
+        const { server, queue } = engine.state;
+        server.present = true;
+        engine.scheduleIn(p.trabajo, 'SALIDA_SERVIDOR');
+        engine.addLog(`Servidor vuelve (cola: ${queue.size()})`, 'server');
+        if (!server.busy && !queue.isEmpty()) {
+          const next = queue.dequeue();
+          server.startService(next);
+          engine.scheduleIn(p.servicio, 'FIN_SERVICIO');
+          engine.addLog(`Cliente ${next.id} → pasa al servidor (cola: ${queue.size()})`, 'service');
+        }
+      }
+    },
+    initialEvents: [new Evento(0, 'LLEGADA'), new Evento(p.trabajo, 'SALIDA_SERVIDOR')],
+    stateSetup: () => ({ server: new Servidor(), queue: new Cola(), extra: {} })
+  };
+}
+
+function crearProblema3(p) {
+  return {
+    handlers: {
+      LLEGADA(engine) {
+        const c = new Cliente();
+        c.arrivalTime = engine.clock;
+        const { server, queue } = engine.state;
+        if (server.isAvailable()) {
+          server.startService(c);
+          c.active = false;
+          engine.scheduleIn(p.servicio, 'FIN_SERVICIO');
+          engine.addLog(`Cliente ${c.id} → entra al servidor`, 'service');
+        } else {
+          c.queueEntryTime = engine.clock;
+          queue.enqueue(c);
+          engine.scheduleIn(p.maxEspera, 'ABANDONO_COLA', { client: c });
+          engine.addLog(`Cliente ${c.id} → cola (${queue.size()})`, 'queue');
+        }
+        engine.scheduleIn(p.llegada, 'LLEGADA');
+      },
+      FIN_SERVICIO(engine) {
+        const { server, queue } = engine.state;
+        const out = server.endService();
+        engine.addLog(`Cliente ${out.id} → sale del servidor`, 'exit');
+        while (!queue.isEmpty()) {
+          const next = queue.dequeue();
+          if (next.active) {
+            next.active = false;
+            server.startService(next);
+            engine.scheduleIn(p.servicio, 'FIN_SERVICIO');
+            engine.addLog(`Cliente ${next.id} → pasa al servidor (cola: ${queue.size()})`, 'service');
+            return;
+          }
+        }
+      },
+      ABANDONO_COLA(engine, event) {
+        const c = event.data.client;
+        if (!c.active) return;
+        c.active = false;
+        engine.state.queue.remove(c);
+        const waited = engine.clock - c.queueEntryTime;
+        engine.addLog(`Cliente ${c.id} ✗ abandona (esperó ${waited.toFixed(0)}s, cola: ${engine.state.queue.size()})`, 'abandon');
+      }
+    },
+    initialEvents: [new Evento(0, 'LLEGADA')],
+    stateSetup: () => ({ server: new Servidor(), queue: new Cola(), extra: {} })
+  };
+}
+
+function crearProblema4(p) {
+  function atenderSiguiente(engine) {
+    const { server } = engine.state;
+    const qA = engine.state.extra.queue_a;
+    const qB = engine.state.extra.queue_b;
+    let next = null;
+    if (!qA.isEmpty()) next = qA.dequeue();
+    else if (!qB.isEmpty()) next = qB.dequeue();
+    if (next) {
+      server.startService(next);
+      engine.scheduleIn(p.servicio, 'FIN_SERVICIO');
+      engine.addLog(`Cliente ${next.id}(${next.type}) → servidor (A:${qA.size()} B:${qB.size()})`, 'service');
+    }
+  }
+  return {
+    handlers: {
+      LLEGADA_A(engine) {
+        const c = new Cliente('A');
+        c.arrivalTime = engine.clock;
+        const { server } = engine.state;
+        const qA = engine.state.extra.queue_a;
+        const qB = engine.state.extra.queue_b;
+        if (server.isAvailable()) {
+          server.startService(c);
+          engine.scheduleIn(p.servicio, 'FIN_SERVICIO');
+          engine.addLog(`Cliente ${c.id}(A) → entra al servidor`, 'service');
+        } else {
+          qA.enqueue(c);
+          engine.addLog(`Cliente ${c.id}(A) → cola A (A:${qA.size()} B:${qB.size()})`, 'queue');
+        }
+        engine.scheduleIn(p.llegadaA, 'LLEGADA_A');
+      },
+      LLEGADA_B(engine) {
+        const c = new Cliente('B');
+        c.arrivalTime = engine.clock;
+        const { server } = engine.state;
+        const qA = engine.state.extra.queue_a;
+        const qB = engine.state.extra.queue_b;
+        if (server.isAvailable()) {
+          server.startService(c);
+          engine.scheduleIn(p.servicio, 'FIN_SERVICIO');
+          engine.addLog(`Cliente ${c.id}(B) → entra al servidor`, 'service');
+        } else {
+          qB.enqueue(c);
+          engine.addLog(`Cliente ${c.id}(B) → cola B (A:${qA.size()} B:${qB.size()})`, 'queue');
+        }
+        engine.scheduleIn(p.llegadaB, 'LLEGADA_B');
+      },
+      FIN_SERVICIO(engine) {
+        const { server } = engine.state;
+        const out = server.endService();
+        engine.addLog(`Cliente ${out.id}(${out.type}) → sale del servidor`, 'exit');
+        atenderSiguiente(engine);
+      }
+    },
+    initialEvents: [new Evento(0, 'LLEGADA_A'), new Evento(0, 'LLEGADA_B')],
+    stateSetup: () => ({
+      server: new Servidor(),
+      queue: new Cola(),
+      extra: { queue_a: new Cola(), queue_b: new Cola() }
+    })
+  };
+}
+
+// ============================================================
+// Definición de problemas
+// ============================================================
+
+const PROBLEMS = [
+  {
+    id: 1, name: 'Cola simple',
+    desc: 'Llegadas y servicio FIFO. Sin interrupciones.',
+    defaults: { llegada: 45, servicio: 40 },
+    fields: [
+      { key: 'llegada', label: 'Tiempo entre llegadas (s)' },
+      { key: 'servicio', label: 'Tiempo de servicio (s)' }
+    ],
+    create: crearProblema1
+  },
+  {
+    id: 2, name: 'Servidor con descansos',
+    desc: 'El servidor alterna entre períodos de trabajo y descanso.',
+    defaults: { llegada: 20, servicio: 15, trabajo: 60, descanso: 30 },
+    fields: [
+      { key: 'llegada', label: 'Entre llegadas (s)' },
+      { key: 'servicio', label: 'Servicio (s)' },
+      { key: 'trabajo', label: 'Trabajo (s)' },
+      { key: 'descanso', label: 'Descanso (s)' }
+    ],
+    create: crearProblema2
+  },
+  {
+    id: 3, name: 'Abandono de cola',
+    desc: 'Los clientes abandonan si esperan más de cierto tiempo.',
+    defaults: { llegada: 10, servicio: 50, maxEspera: 120 },
+    fields: [
+      { key: 'llegada', label: 'Entre llegadas (s)' },
+      { key: 'servicio', label: 'Servicio (s)' },
+      { key: 'maxEspera', label: 'Máx. espera (s)' }
+    ],
+    create: crearProblema3
+  },
+  {
+    id: 4, name: 'Prioridad A / B',
+    desc: 'Clientes tipo A tienen prioridad sobre tipo B para el servicio.',
+    defaults: { llegadaA: 30, llegadaB: 20, servicio: 25 },
+    fields: [
+      { key: 'llegadaA', label: 'Llegada A (s)' },
+      { key: 'llegadaB', label: 'Llegada B (s)' },
+      { key: 'servicio', label: 'Servicio (s)' }
+    ],
+    create: crearProblema4
+  }
+];
+
+// ============================================================
+// Estado de la aplicación
+// ============================================================
+
+let currentProblem = 0;
+let params = { ...PROBLEMS[0].defaults };
+let engine = null;
+let autoInterval = null;
+let isRunning = false;
+
+// ============================================================
+// Funciones de formato
+// ============================================================
+
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+// ============================================================
+// Render
+// ============================================================
+
+function renderTabs() {
+  const el = document.getElementById('tabs');
+  el.innerHTML = PROBLEMS.map((p, i) =>
+    `<button class="tab ${i === currentProblem ? 'active' : ''}" onclick="selectProblem(${i})">P${p.id}: ${p.name}</button>`
+  ).join('');
+}
+
+function renderDescription() {
+  document.getElementById('description').textContent = PROBLEMS[currentProblem].desc;
+}
+
+function renderParams() {
+  const prob = PROBLEMS[currentProblem];
+  const el = document.getElementById('params');
+  const cols = Math.min(prob.fields.length, 4);
+  el.className = `params cols-${cols}`;
+  el.innerHTML = prob.fields.map(f =>
+    `<div>
+      <div class="param-label">${f.label}</div>
+      <input class="param-input" type="number" min="1" value="${params[f.key]}"
+        ${engine ? 'disabled' : ''}
+        onchange="updateParam('${f.key}', this.value)">
+    </div>`
+  ).join('');
+}
+
+function renderVisual() {
+  const area = document.getElementById('visual-area');
+  if (!engine) {
+    area.innerHTML = '<div class="placeholder">Presioná <b>Paso</b> o <b>Auto</b> para iniciar la simulación</div>';
+    document.getElementById('clock').style.display = 'none';
+    document.getElementById('event-count').textContent = '';
+    document.getElementById('log-box').style.display = 'none';
+    return;
+  }
+
+  const s = engine.state;
+  const prob = PROBLEMS[currentProblem];
+  const isPriority = prob.id === 4;
+
+  // Clock
+  const clockEl = document.getElementById('clock');
+  clockEl.style.display = '';
+  clockEl.textContent = `⏱ ${formatTime(engine.clock)}`;
+  document.getElementById('event-count').textContent = `Eventos: ${engine.log.length}`;
+
+  // Server state
+  const isResting = !s.server.present;
+  const serverColor = isResting ? 'red' : s.server.busy ? 'green' : 'gray';
+  const serverLabel = isResting ? 'DESCANSANDO' : s.server.busy ? 'OCUPADO' : 'LIBRE';
+
+  // Build client dot HTML
+  function clientDot(c, small) {
+    const colorClass = c.type === 'A' ? 'blue' : c.type === 'B' ? 'amber' : 'purple';
+    const cls = `client-dot ${colorClass}${small ? ' small' : ''}`;
+    return `<div class="${cls}" title="Cliente ${c.id} (${c.type})">${c.id}</div>`;
+  }
+
+  function queueHTML(label, items, colorClass) {
+    const clientsHTML = items.length > 0
+      ? items.map(c => clientDot(c, true)).join('')
+      : '<span class="queue-empty">vacía</span>';
+    return `<div class="queue-box ${colorClass}">
+      <div class="queue-label ${colorClass}">${label} (${items.length})</div>
+      <div class="queue-clients">${clientsHTML}</div>
+    </div>`;
+  }
+
+  let queuesHTML;
+  if (isPriority) {
+    queuesHTML = `<div style="display:flex;flex-direction:column;gap:8px">
+      ${queueHTML('Cola A · prioridad', s.extra.queue_a.items(), 'blue')}
+      ${queueHTML('Cola B', s.extra.queue_b.items(), 'amber')}
+    </div>`;
+  } else {
+    queuesHTML = queueHTML('Cola', s.queue.items(), 'purple');
+  }
+
+  const serverClientHTML = s.server.currentClient ? clientDot(s.server.currentClient, false) : '';
+
+  area.innerHTML = `
+    <div class="system">
+      ${queuesHTML}
+      <div class="arrow">→</div>
+      <div class="server-box ${serverColor}">
+        <div class="server-title" style="color:${serverColor === 'green' ? '#22c55e' : serverColor === 'red' ? '#ef4444' : '#94a3b8'}">Servidor</div>
+        ${serverClientHTML}
+        <div class="server-badge ${serverColor}">${serverLabel}</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="exit-label">Salida</div>
+    </div>
+    <div class="stats">
+      ${isPriority
+        ? `<div class="stat">Cola A: <b>${s.extra.queue_a.size()}</b></div>
+           <div class="stat">Cola B: <b>${s.extra.queue_b.size()}</b></div>`
+        : `<div class="stat">En cola: <b>${s.queue.size()}</b></div>`
+      }
+      <div class="stat">Servidor: <b>${serverLabel}</b></div>
+      <div class="stat">Atendidos: <b>${engine.log.filter(l => l.type === 'exit').length}</b></div>
+      ${prob.id === 3 ? `<div class="stat">Abandonos: <b>${engine.log.filter(l => l.type === 'abandon').length}</b></div>` : ''}
+    </div>
+  `;
+
+  // Log
+  renderLog();
+}
+
+function renderLog() {
+  if (!engine || engine.log.length === 0) {
+    document.getElementById('log-box').style.display = 'none';
+    return;
+  }
+  const logBox = document.getElementById('log-box');
+  logBox.style.display = '';
+  const icons = { service: '▶', queue: '◆', exit: '◁', abandon: '✗', server: '★', info: '·' };
+  const entries = document.getElementById('log-entries');
+  entries.innerHTML = engine.log.map(e => {
+    const cls = `log-${e.type || 'info'}`;
+    const icon = icons[e.type] || '·';
+    return `<div class="log-entry ${cls}">
+      <span class="log-time">${formatTime(e.time)}</span>
+      <span>${icon}</span>
+      <span>${e.msg}</span>
+    </div>`;
+  }).join('');
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+// ============================================================
+// Acciones
+// ============================================================
+
+function selectProblem(idx) {
+  stopAuto();
+  currentProblem = idx;
+  params = { ...PROBLEMS[idx].defaults };
+  engine = null;
+  isRunning = false;
+  renderAll();
+}
+
+function updateParam(key, val) {
+  const num = parseInt(val, 10);
+  if (!isNaN(num) && num > 0) params[key] = num;
+}
+
+function initEngine() {
+  Cliente.reset();
+  const config = PROBLEMS[currentProblem].create(params);
+  engine = new MotorSimulacion(config);
+}
+
+function stepOnce() {
+  if (!engine) initEngine();
+  if (engine.step()) {
+    renderVisual();
+    renderParams();
+  }
+}
+
+function play() {
+  if (!engine) initEngine();
+  isRunning = true;
+  document.getElementById('btn-play').textContent = '⏸ Pausar';
+  document.getElementById('btn-play').className = 'btn btn-pause';
+  document.getElementById('btn-play').setAttribute('onclick', 'stopAuto()');
+  document.getElementById('btn-step').disabled = true;
+  renderParams();
+
+  autoInterval = setInterval(() => {
+    if (engine.step()) {
+      renderVisual();
+    } else {
+      stopAuto();
+    }
+  }, 300);
+}
+
+function stopAuto() {
+  isRunning = false;
+  if (autoInterval) { clearInterval(autoInterval); autoInterval = null; }
+  document.getElementById('btn-play').textContent = '▶ Auto';
+  document.getElementById('btn-play').className = 'btn btn-play';
+  document.getElementById('btn-play').setAttribute('onclick', 'play()');
+  document.getElementById('btn-step').disabled = false;
+}
+
+function reset() {
+  stopAuto();
+  engine = null;
+  isRunning = false;
+  renderAll();
+}
+
+function renderAll() {
+  renderTabs();
+  renderDescription();
+  renderParams();
+  renderVisual();
+}
+
+// Inicializar
+renderAll();
+</script>
+
+</body>
+</html>
